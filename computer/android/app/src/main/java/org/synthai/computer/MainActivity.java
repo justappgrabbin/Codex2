@@ -24,7 +24,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public final class MainActivity extends Activity {
-    static { System.loadLibrary("computer-node"); System.loadLibrary("node"); }
+    private static volatile String startupFailure;
+    private static void loadRuntimeLibraries() {
+        System.loadLibrary("node");
+        System.loadLibrary("computer-node");
+    }
     private static final String ORIGIN = "http://127.0.0.1:8765";
     private static boolean nodeStarted = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -61,6 +65,7 @@ public final class MainActivity extends Activity {
 
     private void startComputer() {
         try {
+            loadRuntimeLibraries();
             android.content.pm.PackageInfo packageInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
             File runtime = new File(getFilesDir(), "runtime-" + packageInfo.versionCode + "-" + packageInfo.lastUpdateTime);
             File entry = new File(runtime, "mobile-entry.mjs");
@@ -78,9 +83,12 @@ public final class MainActivity extends Activity {
             // Android shell otherwise) before Node starts.
             new LinuxBridge(this, workspace).prepareAndConfigure();
             int exit = startNode(new String[]{"node", entry.getAbsolutePath(), data.getAbsolutePath()});
-            handler.post(() -> status.setText("Computer service exited: " + exit));
-        } catch (Exception error) {
-            handler.post(() -> status.setText("Computer startup failed: " + error));
+            startupFailure = "Computer service exited: " + exit;
+            handler.post(() -> status.setText(startupFailure));
+        } catch (Exception | LinkageError error) {
+            startupFailure = "Computer startup failed: " + error;
+            android.util.Log.e("SynthiaComputer", startupFailure, error);
+            handler.post(() -> status.setText(startupFailure));
         }
     }
 
@@ -107,7 +115,8 @@ public final class MainActivity extends Activity {
     }
 
     private void waitForComputer(int attempt) {
-        if (isFinishing() || browser != null) return;
+        if (isFinishing() || isDestroyed() || browser != null) return;
+        if (startupFailure != null) { status.setText(startupFailure); return; }
         new Thread(() -> {
             boolean ready = false;
             try {
@@ -119,6 +128,8 @@ public final class MainActivity extends Activity {
             } catch (Exception ignored) { }
             final boolean available = ready;
             handler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (startupFailure != null) { status.setText(startupFailure); return; }
                 if (available) openDesktop();
                 else if (attempt < 60) handler.postDelayed(() -> waitForComputer(attempt + 1), 500);
                 else status.setText("The local computer did not start. Restart Synthia to retry.");
