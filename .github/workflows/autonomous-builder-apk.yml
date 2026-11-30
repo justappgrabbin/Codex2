@@ -48,7 +48,34 @@ jobs:
           stat -c 'APK bytes: %s' "$APK"
           mkdir -p /tmp/computer-apk-parts
           split -b 24m -d -a 2 "$APK" /tmp/computer-apk-parts/synthia-computer.apk.part-
+      - name: Android emulator cold-start smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            adb install -r computer/android/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n org.synthai.computer/.MainActivity
+            sleep 45
+            adb shell pidof org.synthai.computer
+            adb shell uiautomator dump /sdcard/synthia-window.xml
+            adb pull /sdcard/synthia-window.xml /tmp/synthia-window.xml
+            adb logcat -d > /tmp/synthia-startup.log
+            if grep -E 'Computer startup failed|Computer service exited|local computer did not start|Starting Synthia' /tmp/synthia-window.xml; then exit 1; fi
+            if grep -E 'FATAL EXCEPTION|Fatal signal' /tmp/synthia-startup.log | grep -i synthia; then exit 1; fi
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep org.synthai.computer
+      - name: Preserve startup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-startup-evidence
+          path: |
+            /tmp/synthia-window.xml
+            /tmp/synthia-startup.log
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: synthia-computer-android-debug
           path: computer/android/app/build/outputs/apk/debug/app-debug.apk
