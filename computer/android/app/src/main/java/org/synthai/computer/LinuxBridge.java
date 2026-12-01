@@ -50,7 +50,8 @@ public final class LinuxBridge {
     }
 
     public synchronized boolean ensurePrepared() throws Exception {
-        if (readyMarker.isFile()) return true;
+        if (readyMarker.isFile() && new File(rootfsDir, "bin/sh").exists()) return true;
+        if (readyMarker.exists() && !readyMarker.delete()) throw new IOException("Cannot invalidate Linux readiness marker");
         File proot = prootBinary();
         if (proot == null) return false;
 
@@ -60,7 +61,10 @@ public final class LinuxBridge {
 
         String asset = isArm64() ? "web/runtime/rootfs-arm64.tar" : "web/runtime/rootfs-arm.tar";
         try (InputStream raw = new BufferedInputStream(context.getAssets().open(asset))) {
+            Log.i(TAG, "Extracting Linux asset: " + asset);
             extractTar(raw, rootfsDir);
+            if (!new File(rootfsDir, "bin/sh").exists()) throw new IOException("Extracted rootfs missing bin/sh");
+            Log.i(TAG, "Linux rootfs extraction completed");
         }
         try (FileOutputStream out = new FileOutputStream(readyMarker)) {
             out.write(("abi=" + primaryAbi()).getBytes(StandardCharsets.UTF_8));
@@ -111,6 +115,7 @@ public final class LinuxBridge {
             if (read == 0) break;
             if (read != 512) throw new IOException("Truncated tar header");
             if (isZeroBlock(header)) break;
+            validateChecksum(header);
 
             String name = readString(header, 0, 100);
             String prefix = readString(header, 345, 155);
@@ -171,6 +176,16 @@ public final class LinuxBridge {
             }
             skipPadding(input, size);
         }
+    }
+
+    // Reject damaged headers before trusting their size or path fields.
+    private static void validateChecksum(byte[] header) throws IOException {
+        long expected = parseOctal(header, 148, 8);
+        long actual = 0;
+        for (int i = 0; i < header.length; i++) {
+            actual += (i >= 148 && i < 156) ? 32 : (header[i] & 0xff);
+        }
+        if (expected != actual) throw new IOException("Invalid tar header checksum");
     }
 
     private static void applyMode(File file, int mode) {
