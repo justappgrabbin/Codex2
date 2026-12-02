@@ -50,7 +50,10 @@ jobs:
           split -b 24m -d -a 2 "$APK" /tmp/computer-apk-parts/synthia-computer.apk.part-
       - name: Android emulator cold-start smoke test
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
+          emulator-boot-timeout: 1200
           api-level: 35
           arch: x86_64
           script: |
@@ -58,6 +61,7 @@ jobs:
             adb logcat -c
             adb shell am start -W -n org.synthai.computer/.MainActivity
             sleep 45
+            adb logcat -d > /tmp/synthia-startup.log
             adb shell pidof org.synthai.computer
             adb shell uiautomator dump /sdcard/synthia-window.xml
             adb pull /sdcard/synthia-window.xml /tmp/synthia-window.xml
