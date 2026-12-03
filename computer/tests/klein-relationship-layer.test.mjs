@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   runLayer,
   fromLanguageModelLane,
@@ -66,7 +69,7 @@ test('end-to-end call from the language-model lane does not use addresses', asyn
   assert.equal(out.path, 'diseminer-own-lex');
   assert.equal(out.resolver.skipped, true);
   assert.equal(out.model.used, false);
-  assert.equal(out.model.probe.needs_python_dev_headers, true);
+  assert.equal(out.model.probe.needs_python_dev_headers, out.model.probe.missing.includes('swisseph'));
 });
 
 test('Klein Mesh relationship bus answers without replacing DISEMINER', async () => {
@@ -78,8 +81,19 @@ test('Klein Mesh relationship bus answers without replacing DISEMINER', async ()
 });
 
 test('probe says python dev headers are for pyswisseph, not the paper tools', async () => {
-  const probe = await probeLanguageModel();
-  assert.equal(probe.needs_python_dev_headers, true);
-  assert.ok(probe.missing.includes('swisseph'));
-  assert.equal(probe.weights_present, true);
+  const root = await mkdtemp(join(tmpdir(), 'klein-probe-'));
+  try {
+    const probe = await probeLanguageModel({ root });
+    assert.ok(Array.isArray(probe.missing), JSON.stringify(probe));
+    assert.equal(probe.needs_python_dev_headers, probe.missing.includes('swisseph'));
+    assert.equal(probe.weights_present, false);
+    await mkdir(join(root, 'run'));
+    // Presence detection only: this is not a trained model or inference test.
+    await writeFile(join(root, 'run', 'model.pt'), 'test fixture');
+    const present = await probeLanguageModel({ root });
+    assert.equal(present.weights_present, true);
+    assert.equal(present.ok, present.missing.length === 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
