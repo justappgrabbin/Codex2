@@ -19,6 +19,8 @@ const BASE_SURFACES = {
   launcher: 'shell/kimi-linux/src/components/AppLauncher.tsx',
   registry: 'shell/kimi-linux/src/apps/registry.ts',
   router: 'shell/kimi-linux/src/apps/AppRouter.tsx',
+  Settings: 'shell/kimi-linux/src/apps/Settings.tsx',
+  Runtime: 'ComputerRuntime.mjs',
 };
 
 async function sha(path) {
@@ -54,13 +56,15 @@ test('Extend: installing a module does not modify or break the computer', async 
   assert.match(launcher, /export default AppLauncher/);
   assert.match(await readFile(join(root, BASE_SURFACES.Desktop), 'utf8'), /function Desktop|export default function Desktop|export default Desktop/);
 
-  // These names were requested as base surfaces. On assemble-core they are
-  // not standalone apps, so the test records that instead of inventing them.
+  // Settings is now a real standalone app. Preserve its registry and route.
+  assert.match(registry, /id: 'settings'/);
+  assert.match(router, /case 'settings': return <Settings/);
+  // Other requested surfaces are not standalone apps on this branch.
   const missingStandalone = [];
   for (const id of ['preview', 'settings', 'journal', 'models']) {
     if (!new RegExp(`id: '${id}'`).test(registry)) missingStandalone.push(id);
   }
-  assert.deepEqual(missingStandalone, ['preview', 'settings', 'journal', 'models']);
+  assert.deepEqual(missingStandalone, ['preview', 'journal', 'models']);
   const fileManager = await readFile(join(root, BASE_SURFACES.Files), 'utf8');
   assert.match(fileManager, /preview|Preview/i, 'Files still has in-app preview');
   const editorSettings = await readFile(join(root, 'shell/kimi-linux/src/lib/editor-settings.mjs'), 'utf8');
