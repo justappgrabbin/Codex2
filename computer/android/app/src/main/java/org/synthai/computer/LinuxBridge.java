@@ -50,7 +50,7 @@ public final class LinuxBridge {
     }
 
     public synchronized boolean ensurePrepared() throws Exception {
-        if (readyMarker.isFile() && new File(rootfsDir, "bin/sh").exists()) return true;
+        if (readyMarker.isFile() && prootBinary() != null && new File(rootfsDir, "bin/sh").exists()) return true;
         if (readyMarker.exists() && !readyMarker.delete()) throw new IOException("Cannot invalidate Linux readiness marker");
         File proot = prootBinary();
         if (proot == null) return false;
@@ -59,6 +59,11 @@ public final class LinuxBridge {
         if (!workspaceDir.exists() && !workspaceDir.mkdirs()) throw new IOException("Could not create workspace directory");
         if (!rootfsDir.exists() && !rootfsDir.mkdirs()) throw new IOException("Could not create rootfs directory");
 
+        String abi = primaryAbi();
+        if (!abi.equals("arm64-v8a") && !abi.equals("armeabi-v7a")) {
+            Log.i(TAG, "No embedded Linux rootfs for ABI: " + abi);
+            return false;
+        }
         String asset = isArm64() ? "web/runtime/rootfs-arm64.tar" : "web/runtime/rootfs-arm.tar";
         try (InputStream raw = new BufferedInputStream(context.getAssets().open(asset))) {
             Log.i(TAG, "Extracting Linux asset: " + asset);
@@ -76,6 +81,10 @@ public final class LinuxBridge {
         try {
             Os.setenv("LINUX_CONTAINER_ENABLED", "true", true);
             Os.setenv("LINUX_CONTAINER_SHELL", "/system/bin/sh", true);
+            Os.unsetenv("SYNTHIA_PROOT");
+            Os.unsetenv("SYNTHIA_LINUX_ROOTFS");
+            Os.unsetenv("SYNTHIA_LINUX_WORKSPACE");
+            Os.unsetenv("SYNTHIA_LINUX_TMP");
             if (prepared) {
                 File proot = prootBinary();
                 if (proot != null) {
