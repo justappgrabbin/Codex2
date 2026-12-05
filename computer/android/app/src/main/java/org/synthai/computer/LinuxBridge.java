@@ -121,9 +121,14 @@ public final class LinuxBridge {
         byte[] header = new byte[512];
         while (true) {
             int read = readFully(input, header);
-            if (read == 0) break;
+            if (read == 0) throw new IOException("Tar ended before end marker");
             if (read != 512) throw new IOException("Truncated tar header");
-            if (isZeroBlock(header)) break;
+            if (isZeroBlock(header)) {
+                if (readFully(input, header) != 512 || !isZeroBlock(header)) {
+                    throw new IOException("Missing second tar end block");
+                }
+                break;
+            }
             validateChecksum(header);
 
             String name = readString(header, 0, 100);
@@ -252,10 +257,10 @@ public final class LinuxBridge {
         return new String(data, offset, end - offset, StandardCharsets.UTF_8).trim();
     }
 
-    private static long parseOctal(byte[] data, int offset, int length) {
+    private static long parseOctal(byte[] data, int offset, int length) throws IOException {
         String value = readString(data, offset, length).replace("\u0000", "").trim();
         if (value.isEmpty()) return 0;
         try { return Long.parseLong(value, 8); }
-        catch (Exception ignored) { return 0; }
+        catch (NumberFormatException error) { throw new IOException("Invalid tar numeric field", error); }
     }
 }
