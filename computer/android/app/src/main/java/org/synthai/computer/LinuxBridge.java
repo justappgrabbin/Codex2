@@ -50,7 +50,7 @@ public final class LinuxBridge {
     }
 
     public synchronized boolean ensurePrepared() throws Exception {
-        if (readyMarker.isFile() && prootBinary() != null && new File(rootfsDir, "bin/sh").exists()) return true;
+        if (readyMarker.isFile() && prootBinary() != null && new File(rootfsDir, "bin/sh").canExecute()) return true;
         if (readyMarker.exists() && !readyMarker.delete()) throw new IOException("Cannot invalidate Linux readiness marker");
         File proot = prootBinary();
         if (proot == null) return false;
@@ -68,7 +68,7 @@ public final class LinuxBridge {
         try (InputStream raw = new BufferedInputStream(context.getAssets().open(asset))) {
             Log.i(TAG, "Extracting Linux asset: " + asset);
             extractTar(raw, rootfsDir);
-            if (!new File(rootfsDir, "bin/sh").exists()) throw new IOException("Extracted rootfs missing bin/sh");
+            if (!new File(rootfsDir, "bin/sh").canExecute()) throw new IOException("Extracted rootfs missing executable bin/sh");
             Log.i(TAG, "Linux rootfs extraction completed");
         }
         try (FileOutputStream out = new FileOutputStream(readyMarker)) {
@@ -202,9 +202,9 @@ public final class LinuxBridge {
         if (expected != actual) throw new IOException("Invalid tar header checksum");
     }
 
-    private static void applyMode(File file, int mode) {
-        try { Os.chmod(file.getAbsolutePath(), mode == 0 ? 0755 : mode); }
-        catch (Exception ignored) { }
+    private static void applyMode(File file, int mode) throws IOException {
+        try { Os.chmod(file.getAbsolutePath(), mode & 0777); }
+        catch (Exception error) { throw new IOException("Cannot apply tar permissions: " + file.getName(), error); }
     }
 
     private static int readFully(InputStream in, byte[] buffer) throws IOException {
