@@ -50,7 +50,10 @@ public final class LinuxBridge {
     }
 
     public synchronized boolean ensurePrepared() throws Exception {
-        if (readyMarker.isFile() && prootBinary() != null && new File(rootfsDir, "bin/sh").canExecute()) return true;
+        if (readyMarker.isFile() && prootBinary() != null && new File(rootfsDir, "bin/sh").canExecute()) {
+            String marker = new String(java.nio.file.Files.readAllBytes(readyMarker.toPath()), StandardCharsets.UTF_8);
+            if (marker.equals("abi=" + primaryAbi())) return true;
+        }
         if (readyMarker.exists() && !readyMarker.delete()) throw new IOException("Cannot invalidate Linux readiness marker");
         File proot = prootBinary();
         if (proot == null) return false;
