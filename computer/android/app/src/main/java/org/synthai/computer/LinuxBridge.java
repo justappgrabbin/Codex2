@@ -33,9 +33,17 @@ public final class LinuxBridge {
     public LinuxBridge(Context context, File workspaceDir) {
         this.context = context.getApplicationContext();
         this.runtimeDir = new File(context.getFilesDir(), "synthia-linux");
-        this.rootfsDir = new File(runtimeDir, "rootfs");
+        this.rootfsDir = new File(runtimeDir, "rootfs-" + primaryAbi() + "-" + packageUpdateTime(context));
         this.workspaceDir = workspaceDir;
-        this.readyMarker = new File(runtimeDir, ".ready");
+        this.readyMarker = new File(rootfsDir, ".synthia-ready");
+    }
+
+    private static long packageUpdateTime(Context context) {
+        try {
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException error) {
+            throw new IllegalStateException("Cannot identify installed runtime version", error);
+        }
     }
 
     /** Extract the rootfs if it is present, then publish the backend to Node. */
