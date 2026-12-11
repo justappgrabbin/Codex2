@@ -112,7 +112,7 @@ public final class LinuxBridge {
 
     private File prootBinary() {
         File proot = new File(context.getApplicationInfo().nativeLibraryDir, "libproot.so");
-        return proot.isFile() ? proot : null;
+        return proot.isFile() && proot.canExecute() ? proot : null;
     }
 
     private boolean isArm64() {
@@ -271,7 +271,10 @@ public final class LinuxBridge {
     private static long parseOctal(byte[] data, int offset, int length) throws IOException {
         String value = readString(data, offset, length).replace("\u0000", "").trim();
         if (value.isEmpty()) return 0;
-        try { return Long.parseLong(value, 8); }
+        try {
+            if (!value.matches("[0-7]+")) throw new NumberFormatException("Non-octal digits");
+            return Long.parseLong(value, 8);
+        }
         catch (NumberFormatException error) { throw new IOException("Invalid tar numeric field", error); }
     }
 }
