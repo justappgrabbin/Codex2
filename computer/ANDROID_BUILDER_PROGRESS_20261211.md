@@ -1,0 +1,3 @@
+# 2026-12-11
+
+Previous progress: ae22d1af6745aae501b46633c22c83af97611260. Verified resident regression run 48111289100 and APK run 48111289140 both succeeded; unexpired debug APK artifact 16192851509 exists. New commit a93f2dbf543e5b77b5bc577f18804bc4041be631 rejects non-executable PRoot and signed/non-octal TAR numeric fields in LinuxBridge. No resident or Majiki changes. Existing push workflows cover compilation and emulator smoke; new result pending. ARM PRoot execution, Qwen weights/inference, physical device MCP and full autonomous task loop remain unverified. Next: inspect new CI and validate actual ARM runtime readiness, not merely shell existence.
