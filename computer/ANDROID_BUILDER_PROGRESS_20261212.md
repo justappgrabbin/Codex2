@@ -1,0 +1,3 @@
+# 2026-12-12
+
+Previous APK run 48829970356 succeeded: integration tests, signed debug APK verification, x86_64 emulator cold start. Unexpired full APK artifact 16550190114. Commit 0ab67f49a3dd9420b56e7e816377a4a7f1547eaf adds an eight-second actual PRoot guest shell execution probe before advertising embedded Linux, including cached rootfs startup; fallback remains Android shell. Existing workflow inspected and retained. ARM execution is not verified by x86 emulator; new CI pending. Majiki and resident unchanged. Next: inspect CI and obtain ARM device probe evidence; then verify local model runtime and weights. No source deletions.
