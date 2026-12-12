@@ -60,7 +60,7 @@ public final class LinuxBridge {
     public synchronized boolean ensurePrepared() throws Exception {
         if (readyMarker.isFile() && prootBinary() != null && new File(rootfsDir, "bin/sh").canExecute()) {
             String marker = new String(java.nio.file.Files.readAllBytes(readyMarker.toPath()), StandardCharsets.UTF_8);
-            if (marker.equals("abi=" + primaryAbi())) return true;
+            if (marker.equals("abi=" + primaryAbi())) return probeRuntime(prootBinary());
         }
         if (readyMarker.exists() && !readyMarker.delete()) throw new IOException("Cannot invalidate Linux readiness marker");
         File proot = prootBinary();
@@ -82,10 +82,44 @@ public final class LinuxBridge {
             if (!new File(rootfsDir, "bin/sh").canExecute()) throw new IOException("Extracted rootfs missing executable bin/sh");
             Log.i(TAG, "Linux rootfs extraction completed");
         }
+        if (!probeRuntime(proot)) return false;
         try (FileOutputStream out = new FileOutputStream(readyMarker)) {
             out.write(("abi=" + primaryAbi()).getBytes(StandardCharsets.UTF_8));
         }
         return true;
+    }
+
+    // Execute the guest shell before advertising the embedded backend.
+    private boolean probeRuntime(File proot) throws Exception {
+        if (proot == null || !workspaceDir.isDirectory()) return false;
+        File output = File.createTempFile("linux-probe-", ".log", context.getCacheDir());
+        Process child = null;
+        try {
+            ProcessBuilder builder = new ProcessBuilder(proot.getAbsolutePath(),
+                "-0", "-r", rootfsDir.getAbsolutePath(),
+                "-b", workspaceDir.getAbsolutePath() + ":/workspace",
+                "-b", context.getCacheDir().getAbsolutePath() + ":/tmp",
+                "-b", "/dev", "-w", "/workspace", "/bin/sh", "-lc",
+                "printf SYNTHIA_GUEST_READY");
+            builder.directory(workspaceDir);
+            builder.environment().put("PROOT_NO_SECCOMP", "1");
+            builder.environment().put("PROOT_TMP_DIR", context.getCacheDir().getAbsolutePath());
+            builder.environment().put("TMPDIR", context.getCacheDir().getAbsolutePath());
+            builder.redirectErrorStream(true).redirectOutput(output);
+            child = builder.start();
+            if (!child.waitFor(8, java.util.concurrent.TimeUnit.SECONDS)) {
+                Log.w(TAG, "Embedded Linux execution probe timed out");
+                return false;
+            }
+            boolean ready = child.exitValue() == 0 && output.length() <= 65536 &&
+                new String(java.nio.file.Files.readAllBytes(output.toPath()), StandardCharsets.UTF_8)
+                    .contains("SYNTHIA_GUEST_READY");
+            Log.i(TAG, "Embedded Linux execution probe: " + ready);
+            return ready;
+        } finally {
+            if (child != null && child.isAlive()) child.destroyForcibly();
+            if (!output.delete()) Log.w(TAG, "Could not remove temporary probe output");
+        }
     }
 
     private void configureEnvironment(boolean prepared) {
