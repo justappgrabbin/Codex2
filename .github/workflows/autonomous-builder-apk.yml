@@ -37,7 +37,19 @@ jobs:
           curl -fL --retry 3 -o /tmp/node-mobile.zip 'https://github.com/nodejs-mobile/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-android.zip'
           echo 'bd7321eaa1a7602fbe0bb87302df2d79d87835cf4363fbdd17c350dbb485c2af  /tmp/node-mobile.zip' | sha256sum -c -
           python computer/android/prepare-node.py /tmp/node-mobile.zip
-      - run: gradle -p computer/android :app:assembleDebug --stacktrace
+      - name: Assemble Android APK with bounded Maven rate-limit retry
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle -p computer/android :app:assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-assemble-$attempt.log; then
+              exit 0
+            fi
+            if [ "$attempt" = 3 ] || ! grep -Eq 'status code 429|Too Many Requests' /tmp/gradle-assemble-$attempt.log; then
+              exit 1
+            fi
+            sleep "$((attempt * 60))"
+          done
       - name: Verify and prepare APK handoff
         run: |
           APK=computer/android/app/build/outputs/apk/debug/app-debug.apk
@@ -77,9 +89,10 @@ jobs:
           path: |
             /tmp/synthia-window.xml
             /tmp/synthia-startup.log
+            /tmp/gradle-assemble-*.log
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success()
         with:
           name: synthia-computer-android-debug
           path: computer/android/app/build/outputs/apk/debug/app-debug.apk
