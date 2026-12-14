@@ -1,0 +1,3 @@
+# 2026-12-14
+
+Read December 13 progress. Run 49132024096 passed JS integration, Gradle assembly, APK signature and ZIP checks. Emulator installed APK and launched MainActivity (Status: ok), process remained alive after 45 seconds, but UIAutomator returned null root and adb pull failed. No new APK artifact published. Commit 0d9da563827cabf8a2a62684306ae095ac49e19b adds six bounded UI hierarchy attempts with 45-second dump timeout and 15-second delay, removes stale remote XML before each attempt, requires a real node and retains activity/log evidence. Existing startup checks and publication gate remain. No application source changes, Majiki and resident preserved. New CI pending. Next inspect UI evidence; ARM runtime and Qwen inference remain unverified.
