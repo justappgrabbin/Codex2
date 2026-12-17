@@ -62,14 +62,18 @@ jobs:
           split -b 24m -d -a 2 "$APK" /tmp/computer-apk-parts/synthia-computer.apk.part-
       - name: Validate emulator probe syntax
         run: bash -n computer/android/verify-emulator-window.sh
+      - name: Enable hardware accelerated emulator
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m u:$(id -un):rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
       - name: Android emulator cold-start smoke test
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           emulator-boot-timeout: 1200
           api-level: 35
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -accel on
           script: |
             adb install -r computer/android/app/build/outputs/apk/debug/app-debug.apk
             adb logcat -c
