@@ -1,0 +1,3 @@
+# 2026-12-17
+
+Read December 16 record and actual workflow/job logs. Run 49841007921 resident regression passed. APK run 49841008237 passed integration, assembly, signature and shell syntax checks; emulator boot took 439612 ms, then input service and activity service returned Broken pipe (32), adb exit 224 before app installation. Changed method: commit 64ae5899569e2f9d717f8ad8fe9f69d3fcfee44c requires /dev/kvm, grants runner access via ACL and explicitly enables acceleration rather than TCG. Existing UI gate and application sources unchanged. Push workflow lookup initially returned no runs; new build not verified. December 11 full APK artifact 16550190114 confirmed unexpired (expires 2027-03-11). ARM, Qwen, MCP and full autonomous execution remain unverified.
