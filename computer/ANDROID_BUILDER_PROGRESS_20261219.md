@@ -1,0 +1,3 @@
+# 2026-12-19
+
+Read Dec 17 progress and actual run 50103574856/job 154481351505. KVM boot succeeded in 27392 ms; APK installed, activity launched, UI gate correctly failed on UnsatisfiedLinkError: libc++_shared.so missing for libnode.so. Resident run 50103574737 passed. Changed Gradle to explicitly select shared C++ STL and installed NDK 27.0.12077973 (75b22ff8d0857b39d1cd065d4e0610f4e7c3de8f). Added APK native library presence checks for arm64-v8a and x86_64 before existing smoke gate (b0b192425b790e581a786db74315a4a993e50d19). No application code or existing UI gate removed. New push builds require verification; no new APK claimed. Qwen, MCP and physical ARM remain unverified.
