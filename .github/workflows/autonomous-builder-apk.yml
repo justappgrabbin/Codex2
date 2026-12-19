@@ -55,6 +55,12 @@ jobs:
           APK=computer/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           unzip -t "$APK" > /tmp/computer-apk-zip-check.txt
+          for abi in arm64-v8a x86_64; do
+            for lib in libnode.so libc++_shared.so libcomputer-node.so; do
+              unzip -p "$APK" "lib/$abi/$lib" > /tmp/synthia-native-check.so
+              test -s /tmp/synthia-native-check.so
+            done
+          done
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$APK"
           sha256sum "$APK"
           stat -c 'APK bytes: %s' "$APK"
