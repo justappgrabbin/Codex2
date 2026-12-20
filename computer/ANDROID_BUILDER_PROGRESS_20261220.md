@@ -1,0 +1,3 @@
+# 2026-12-20
+
+Read Dec 19 progress and run 50510716977 job 155854179302. Integration, APK assembly, signature and both ABI native-library presence gates passed. KVM boot 32961 ms, install and activity launch passed; process absent after 45 seconds (pidof exit 1). Root cause not yet established. Resident run 50510717049 passed. Startup evidence artifact 17318577603. Commit 3a9377d4dd698e0b48e6e574ef3cc5ee741680a7 adds crash-buffer output and artifact on process exit, preserving the strict UI gate and all application source. Push run not yet visible at first query. No verified new APK, Qwen or MCP claim.
