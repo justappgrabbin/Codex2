@@ -1,0 +1,3 @@
+# 2026-12-21
+
+Read Dec 20 progress and inspected run 50653259934 job 156299383865. Resident regression run 50653259907 succeeded. APK compilation, signature, ABI gates, KVM boot (27817 ms), install and activity launch passed. The emulator runner executes each script line separately; the multiline if failed with `/usr/bin/sh: 1: Syntax error: end of file unexpected (expecting "fi")` before pidof could run. Commit c70d1e532c0cb50e594a368edf89b0292249ad31 makes the conditional a single shell command, preserving crash output and strict UI gate. No application source changes. Diagnostic artifact 17377247110. No new verified APK or inference/MCP claim.
