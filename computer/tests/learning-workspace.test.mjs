@@ -111,3 +111,17 @@ test('local coding adapter uses the configured local model and rejects cloud des
   } });
   assert.deepEqual((await coder({ goal: candidate.goal, evidence: [], tests: candidate.tests })).files, candidate.files);
 });
+
+
+test('FieldDesk evidence remains multilingual when Node Mobile rejects Unicode property escapes', async () => {
+  const native=await import('../integration/fielddesk-evidence.mjs?native');
+  const RealRegExp=globalThis.RegExp;
+  let rejected=0;
+  globalThis.RegExp=class extends RealRegExp {constructor(p,f){if(typeof p==='string'&&p.includes(String.fromCharCode(92)+'p{')) {rejected++;throw new SyntaxError('Invalid property name in character class');}super(p,f);}};
+  let fallback;
+  try{fallback=await import('../integration/fielddesk-evidence.mjs?no-icu');}finally{globalThis.RegExp=RealRegExp;}
+  assert.equal(rejected,1,'fallback must actually be exercised');
+  for(const [text,result] of [['Hello, WORLD_2!',['hello','world_2']],['Café 東京 Ελληνικά １２３ 𐐀 ²',['café','東京','ελληνικά','123','𐐨','2']],['😀—!??',[]],['中文_١٢',['中文_١٢']]]) { assert.deepEqual(native.words(text),result);assert.deepEqual(fallback.words(text),result); }
+  const docs=[{id:'1',name:'Multilingual',text:'Evidence for 東京 and café; 𐐀 appears in the sample.'},{id:'2',name:'Other',text:'A different passage.'}];
+  assert.deepEqual(fallback.searchEvidence('東京 café',docs),native.searchEvidence('東京 café',docs));assert.equal(fallback.searchEvidence('東京 café',docs)[0].docId,'1');
+});
