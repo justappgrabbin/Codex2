@@ -125,3 +125,28 @@ test('FieldDesk evidence remains multilingual when Node Mobile rejects Unicode p
   const docs=[{id:'1',name:'Multilingual',text:'Evidence for 東京 and café; 𐐀 appears in the sample.'},{id:'2',name:'Other',text:'A different passage.'}];
   assert.deepEqual(fallback.searchEvidence('東京 café',docs),native.searchEvidence('東京 café',docs));assert.equal(fallback.searchEvidence('東京 café',docs)[0].docId,'1');
 });
+
+
+test('mobile event compatibility preserves native EventTarget and swarm event detail', async () => {
+  const { installMobileEventCompatibility } = await import('../mobile-compat.mjs');
+  const missing = { Event }; 
+  assert.equal(installMobileEventCompatibility(missing),true);
+  const eventTarget=new EventTarget();
+  const detail={gate:23};
+  let received;
+  eventTarget.addEventListener('swarm:target',e=>{received=e.detail;e.preventDefault()});
+  const event=new missing.CustomEvent('swarm:target',{detail,cancelable:true,bubbles:true,composed:true});
+  assert.ok(event instanceof Event);
+  assert.equal(eventTarget.dispatchEvent(event),false);
+  assert.strictEqual(received,detail);
+  assert.equal(event.bubbles,true);
+  assert.equal(event.composed,true);
+  assert.equal(new missing.CustomEvent('empty').detail,null);
+  assert.equal(new missing.CustomEvent('score',{detail:0}).detail,0);
+  assert.equal(installMobileEventCompatibility(missing),false);
+  const existing = class ExistingCustomEvent extends Event {};
+  const native={Event, CustomEvent:existing};
+  assert.equal(installMobileEventCompatibility(native),false);
+  assert.strictEqual(native.CustomEvent,existing);
+  
+});
