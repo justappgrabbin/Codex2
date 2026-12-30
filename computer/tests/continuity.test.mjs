@@ -99,9 +99,10 @@ test('real unfinished application: import, defer, observe, repair, Docker build/
     await writeFile(sentinel, 'host boundary fixture');
     const conversation = new ConversationExecution(computer);
     const isolated = await conversation.executeArtifact({ name: 'isolation-check.js', type: 'javascript',
-      content: `const fs = await import('node:fs'); console.log(fs.existsSync(${JSON.stringify(sentinel)}));` });
+      content: `try { const fs = await import('node:fs'); console.log(fs.existsSync(${JSON.stringify(sentinel)})); } catch { console.log(false); }` });
     assert.equal(isolated.ok, true);
-    assert.deepEqual(isolated.result.result.stdout, ['false'], 'Legacy Run path cannot read a host-only file');
+    assert.deepEqual(isolated.result.result.stdout, ['false'], 'Onboard Run path cannot read a host-only file');
+    assert.equal(isolated.result.result.engine, 'onboard-quickjs-execution-spine');
     proof.push({ stage: 'legacy-execution-isolated', receipt: isolated });
     const submit = async (goal, changes, key) => {
       const job = await worker.propose({ projectId: project.id, goal, changes, requestKey: key });
