@@ -1,6 +1,6 @@
 import { SynthiaSystem } from '../engines/unified-execution-spine/src/synthia-system.mjs';
 import { javascriptArtifactName, collectStdout } from './execute-output.mjs';
-import { IsolatedLegacySandbox } from './isolated-legacy-sandbox.mjs';
+import { OnboardExecutionSandbox } from './onboard-execution-sandbox.mjs';
 const serializable = (value) => JSON.parse(JSON.stringify(value, (_key, item) => typeof item === 'function' ? undefined : item));
 
 /** Connects the existing Computer state to the two original donor engines. */
@@ -19,7 +19,7 @@ export class ConversationExecution {
         },
       },
     });
-    this.execution.execution.sandbox = new IsolatedLegacySandbox();
+    this.execution.execution.sandbox = new OnboardExecutionSandbox();
   }
 
   async talk(input) {
