@@ -1,6 +1,7 @@
 import { SynthiaSystem } from '../engines/unified-execution-spine/src/synthia-system.mjs';
 import { javascriptArtifactName, collectStdout } from './execute-output.mjs';
 import { OnboardExecutionSandbox } from './onboard-execution-sandbox.mjs';
+import { RecoveredPrimitivePipeline } from './recovered-primitive-pipeline.mjs';
 const serializable = (value) => JSON.parse(JSON.stringify(value, (_key, item) => typeof item === 'function' ? undefined : item));
 
 /** Connects the existing Computer state to the two original donor engines. */
@@ -20,6 +21,7 @@ export class ConversationExecution {
       },
     });
     this.execution.execution.sandbox = new OnboardExecutionSandbox();
+    this.primitivePipeline = new RecoveredPrimitivePipeline({system:this.execution,engine});
   }
 
   async talk(input) {
@@ -90,7 +92,7 @@ export class ConversationExecution {
     if (!name || typeof content !== 'string') throw new TypeError('Artifact name and text content are required.');
     if (content.length > 500000) throw new RangeError('Artifact exceeds 500,000 characters.');
     name = javascriptArtifactName(name, type);
-    const result = await this.execution.executeArtifact({ name, type, content });
+    const { result, primitive, perspective } = await this.primitivePipeline.execute({ name, type, content });
     const stdout = collectStdout(result);
     const receipt = {
       id: crypto.randomUUID(), at: new Date().toISOString(), name, type, stdout, output: stdout.join('\n'),
@@ -98,6 +100,7 @@ export class ConversationExecution {
       address: result.canonicalAddress ?? null,
       stages: serializable(result.pipeline?.stages ?? result.stages ?? null),
       result: serializable(result),
+      primitive: serializable(primitive), perspective: serializable(perspective),
     };
     const prior = this.computer.state.get('computer.execution.receipts', []);
     await this.computer.state.set('computer.execution.receipts', [...prior, receipt].slice(-40), { source: 'execution-spine' });

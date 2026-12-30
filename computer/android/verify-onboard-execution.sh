@@ -10,6 +10,9 @@ fixtures = [
     ('onboard-ci.js', 'javascript', 'console.log(6*7)', 'direct-probe-complete'),
     ('onboard-ci.py', 'python', 'print(6 * 7)', 'state-space-runtime-synthesis'),
 ]
+# Exercise the original source-language-independent graph VM as well.
+graph = {'schema':'synthia.primitive-program.v1','nodes':[{'id':'a','op':'const','value':6},{'id':'b','op':'const','value':7},{'id':'c','op':'mul','inputs':['a','b']}],'outputs':['c']}
+fixtures.append(('onboard-ci.primitive.json','json',json.dumps(graph),'registered-runtime'))
 receipts = []
 try:
     for name, kind, code, path in fixtures:
@@ -18,13 +21,22 @@ try:
             receipt = json.load(res)
         receipts.append(receipt)
         assert receipt['ok'], receipt
-        assert receipt['stdout'] == ['42'], receipt
+        if kind == 'json':
+            assert receipt['result']['result']['engine'] == 'synthia-primitive-vm', receipt
+            assert receipt['result']['result']['returnValue'] == {'c':42}, receipt
+            assert receipt['result']['result']['guestEngine'] == 'onboard-quickjs-execution-spine', receipt
+        else:
+            assert receipt['stdout'] == ['42'], receipt
+            assert receipt['result']['result']['engine'] == 'onboard-quickjs-execution-spine', receipt
+        assert receipt['primitive']['ok'] and receipt['primitive']['primitiveCount'] > 0, receipt
+        assert len(receipt['primitive']['fieldCounts']) == 5, receipt
+        assert len(receipt['perspective']['readings']) == 5, receipt
         assert receipt['path'] == path, receipt
         assert len(receipt['stages']) == 11 and all(s['ok'] for s in receipt['stages']), receipt
         assert receipt['address'], receipt
-        assert receipt['result']['result']['engine'] == 'onboard-quickjs-execution-spine', receipt
         print(name, 'executed', receipt['path'], receipt['stdout'])
 finally:
     with open('/tmp/synthia-execution-check.json','w') as f:
         json.dump(receipts, f, indent=2)
 PY
+
